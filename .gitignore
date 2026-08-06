@@ -1,0 +1,18 @@
+# Python Bytecode & Caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Terraform Local State & Binary Directories
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup
+*.tfvars
+
+# Local Environment & OS Metadata
+.env
+.DS_Store
+*.zip

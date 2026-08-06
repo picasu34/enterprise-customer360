@@ -1,0 +1,173 @@
+{
+  "Comment": "AWS Step Functions Orchestrator for Enterprise Customer 360 Medallion Pipeline",
+  "StartAt": "ValidateFileHeader",
+  "States": {
+    "ValidateFileHeader": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${FileValidatorLambdaArn}",
+        "Payload": {
+          "bucket.$": "$.bucket",
+          "key.$": "$.key"
+        }
+      },
+      "ResultPath": "$.validationResult",
+      "Next": "CheckFileStatus",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "SendFailureAlert"
+        }
+      ]
+    },
+    "CheckFileStatus": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.validationResult.Payload.status",
+          "StringEquals": "VALID",
+          "Next": "BronzeIngestion"
+        }
+      ],
+      "Default": "SendQuarantineAlert"
+    },
+    "BronzeIngestion": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {
+        "JobName": "${BronzeIngestJobName}",
+        "Arguments": {
+          "--S3_LANDING_PATH.$": "$.key",
+          "--S3_BRONZE_PATH": "s3://${BronzeBucketName}/",
+          "--DATASET_NAME.$": "$.dataset_name"
+        }
+      },
+      "ResultPath": "$.bronzeResult",
+      "Next": "SilverCleansing",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "SendFailureAlert"
+        }
+      ]
+    },
+    "SilverCleansing": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {
+        "JobName": "${SilverCleanseJobName}",
+        "Arguments": {
+          "--S3_BRONZE_PATH": "s3://${BronzeBucketName}/",
+          "--S3_SILVER_PATH": "s3://${SilverBucketName}/"
+        }
+      },
+      "ResultPath": "$.silverResult",
+      "Next": "EvaluateDataQuality",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "SendFailureAlert"
+        }
+      ]
+    },
+    "EvaluateDataQuality": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startDataQualityRulesetEvaluationRun.sync",
+      "Parameters": {
+        "RulesetNames": ["BankingDataQualityRuleset"],
+        "DataSource": {
+          "GlueTable": {
+            "DatabaseName": "customer360_db",
+            "TableName": "dim_customers"
+          }
+        }
+      },
+      "ResultPath": "$.dqResult",
+      "Next": "CheckDQResults",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "SendFailureAlert"
+        }
+      ]
+    },
+    "CheckDQResults": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.dqResult.Result",
+          "StringEquals": "PASS",
+          "Next": "GoldCustomer360"
+        }
+      ],
+      "Default": "SendQuarantineAlert"
+    },
+    "GoldCustomer360": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {
+        "JobName": "${GoldCustomer360JobName}",
+        "Arguments": {
+          "--S3_SILVER_PATH": "s3://${SilverBucketName}/",
+          "--S3_GOLD_PATH": "s3://${GoldBucketName}/"
+        }
+      },
+      "ResultPath": "$.goldResult",
+      "Next": "PipelineSuccess",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "SendFailureAlert"
+        }
+      ]
+    },
+    "SendQuarantineAlert": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${SnsNotifierLambdaArn}",
+        "Payload": {
+          "error": "QuarantineOrDataQualityFailure",
+          "cause": "File validation failed or Data Quality score was below 95% threshold.",
+          "pipeline_name": "Customer360_Orchestrator"
+        }
+      },
+      "Next": "PipelineQuarantined"
+    },
+    "SendFailureAlert": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${SnsNotifierLambdaArn}",
+        "Payload": {
+          "error": "StepFunctionExecutionError",
+          "cause.$": "$.Error",
+          "pipeline_name": "Customer360_Orchestrator"
+        }
+      },
+      "Next": "PipelineFailed"
+    },
+    "PipelineQuarantined": {
+      "Type": "Fail",
+      "Error": "DataQualityOrValidationFailed",
+      "Cause": "Dataset quarantined due to schema validation or DQ ruleset failure."
+    },
+    "PipelineFailed": {
+      "Type": "Fail",
+      "Error": "PipelineExecutionError",
+      "Cause": "Pipeline execution failed during processing."
+    },
+    "PipelineSuccess": {
+      "Type": "Succeed"
+    }
+  }
+}

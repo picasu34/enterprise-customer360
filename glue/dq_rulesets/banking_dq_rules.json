@@ -1,0 +1,21 @@
+{
+  "RulesetName": "BankingDataQualityRuleset",
+  "Description": "AWS Glue Data Quality rules for Banking Silver and Gold datasets",
+  "TargetTable": {
+    "DatabaseName": "customer360_db",
+    "TableName": "dim_customers"
+  },
+  "Rules": [
+    "Completeness \"customer_id\" > 0.99",
+    "IsUnique \"customer_id\"",
+    "Completeness \"email\" > 0.95",
+    "ColumnValues \"credit_score\" between 300 and 850",
+    "ColumnValues \"segment\" in [ \"RETAIL\", \"PREMIUM\", \"WEALTH\", \"COMMERCIAL\" ]",
+    "Completeness \"first_name\" = 1.0",
+    "Completeness \"last_name\" = 1.0"
+  ],
+  "Thresholds": {
+    "PassRateThresholdPercent": 95.0,
+    "OnFailureAction": "QUARANTINE_BRANCH"
+  }
+}
