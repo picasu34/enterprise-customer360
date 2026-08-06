@@ -16,8 +16,10 @@ resource "aws_lakeformation_resource" "gold_location" {
 
 # Tag-Based Access Control Tag definition
 resource "aws_lakeformation_lf_tag" "pii_tag" {
+  depends_on = [aws_lakeformation_data_lake_settings.settings]
+
   key    = "Classification"
-  values = ["Confidential", "Restricted-PII", "Public"]
+  values = ["Public", "Confidential", "PII"]
 }
 
 # Grant database access to Glue role

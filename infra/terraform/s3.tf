@@ -56,6 +56,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "landing_lifecycle" {
     id     = "archive-landing-data"
     status = "Enabled"
 
+    filter {}
+
     transition {
       days          = 30
       storage_class = "GLACIER"

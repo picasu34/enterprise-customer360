@@ -105,14 +105,45 @@ resource "aws_glue_job" "gold_customer360" {
   }
 }
 
+# Catalog Table for Silver dim_customers
+resource "aws_glue_catalog_table" "dim_customers" {
+  name          = "dim_customers"
+  database_name = aws_glue_catalog_database.customer360_db.name
+  table_type    = "EXTERNAL_TABLE"
+
+  storage_descriptor {
+    location      = "s3://${aws_s3_bucket.buckets["silver"].id}/dim_customers/"
+    input_format  = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
+    output_format = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat"
+
+    ser_de_info {
+      name                  = "ParquetSerDe"
+      serialization_library = "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+    }
+
+    columns {
+      name = "customer_id"
+      type = "string"
+    }
+  }
+}
+
 # AWS Glue Data Quality Ruleset
 resource "aws_glue_data_quality_ruleset" "banking_dq" {
+  depends_on  = [aws_glue_catalog_table.dim_customers]
   name        = "BankingDataQualityRuleset"
   description = "AWS Glue Data Quality rules for Banking Silver datasets"
-  ruleset     = file("${path.module}/../../glue/dq_rulesets/banking_dq_rules.json")
+
+  ruleset = <<EOF
+Rules = [
+    Completeness "customer_id" > 0.95,
+    IsUnique "customer_id",
+    ColumnDataType "customer_id" = "STRING"
+]
+EOF
 
   target_table {
     database_name = aws_glue_catalog_database.customer360_db.name
-    table_name    = "dim_customers"
+    table_name    = aws_glue_catalog_table.dim_customers.name
   }
 }

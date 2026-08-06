@@ -81,8 +81,9 @@
     },
     "EvaluateDataQuality": {
       "Type": "Task",
-      "Resource": "arn:aws:states:::glue:startDataQualityRulesetEvaluationRun.sync",
+      "Resource": "arn:aws:states:::aws-sdk:glue:startDataQualityRulesetEvaluationRun",
       "Parameters": {
+        "Role": "${GlueExecRoleArn}",
         "RulesetNames": ["BankingDataQualityRuleset"],
         "DataSource": {
           "GlueTable": {

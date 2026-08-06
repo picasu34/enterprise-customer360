@@ -62,25 +62,34 @@ resource "aws_iam_role_policy" "lambda_policy" {
   })
 }
 
-# Dummy package zip file for initial terraform deployment
-data "archive_file" "dummy_zip" {
+# Archive packages for Lambda source code
+data "archive_file" "file_validator_zip" {
   type        = "zip"
-  output_path = "${path.module}/dummy_payload.zip"
+  source_file = "${path.module}/../../lambda/validator/file_validator.py"
+  output_path = "${path.module}/file_validator.zip"
+}
 
-  source {
-    content  = "# dummy file"
-    filename = "main.py"
-  }
+data "archive_file" "stream_processor_zip" {
+  type        = "zip"
+  source_file = "${path.module}/../../lambda/stream_processor/kafka_stream_processor.py"
+  output_path = "${path.module}/kafka_stream_processor.zip"
+}
+
+data "archive_file" "sns_alert_zip" {
+  type        = "zip"
+  source_file = "${path.module}/../../lambda/notifier/sns_alert.py"
+  output_path = "${path.module}/sns_alert.zip"
 }
 
 # Lambda 1: File Validator
 resource "aws_lambda_function" "file_validator" {
-  filename      = data.archive_file.dummy_zip.output_path
-  function_name = "${var.project_name}-file-validator-${var.environment}"
-  role          = aws_iam_role.lambda_exec_role.arn
-  handler       = "file_validator.lambda_handler"
-  runtime       = "python3.12"
-  timeout       = 60
+  filename         = data.archive_file.file_validator_zip.output_path
+  source_code_hash = data.archive_file.file_validator_zip.output_base64sha256
+  function_name    = "${var.project_name}-file-validator-${var.environment}"
+  role             = aws_iam_role.lambda_exec_role.arn
+  handler          = "file_validator.lambda_handler"
+  runtime          = "python3.12"
+  timeout          = 60
 
   environment {
     variables = {
@@ -91,12 +100,13 @@ resource "aws_lambda_function" "file_validator" {
 
 # Lambda 2: Free-Tier Streaming Fraud & Ingestion Processor
 resource "aws_lambda_function" "kafka_stream_processor" {
-  filename      = data.archive_file.dummy_zip.output_path
-  function_name = "${var.project_name}-stream-processor-${var.environment}"
-  role          = aws_iam_role.lambda_exec_role.arn
-  handler       = "kafka_stream_processor.lambda_handler"
-  runtime       = "python3.12"
-  timeout       = 30
+  filename         = data.archive_file.stream_processor_zip.output_path
+  source_code_hash = data.archive_file.stream_processor_zip.output_base64sha256
+  function_name    = "${var.project_name}-stream-processor-${var.environment}"
+  role             = aws_iam_role.lambda_exec_role.arn
+  handler          = "kafka_stream_processor.lambda_handler"
+  runtime          = "python3.12"
+  timeout          = 30
 
   environment {
     variables = {
@@ -108,12 +118,13 @@ resource "aws_lambda_function" "kafka_stream_processor" {
 
 # Lambda 3: SNS Failure Notifier
 resource "aws_lambda_function" "sns_alert" {
-  filename      = data.archive_file.dummy_zip.output_path
-  function_name = "${var.project_name}-sns-notifier-${var.environment}"
-  role          = aws_iam_role.lambda_exec_role.arn
-  handler       = "sns_alert.lambda_handler"
-  runtime       = "python3.12"
-  timeout       = 30
+  filename         = data.archive_file.sns_alert_zip.output_path
+  source_code_hash = data.archive_file.sns_alert_zip.output_base64sha256
+  function_name    = "${var.project_name}-sns-notifier-${var.environment}"
+  role             = aws_iam_role.lambda_exec_role.arn
+  handler          = "sns_alert.lambda_handler"
+  runtime          = "python3.12"
+  timeout          = 30
 
   environment {
     variables = {

@@ -48,6 +48,7 @@ resource "aws_sfn_state_machine" "customer360_orchestrator" {
   definition = templatefile("${path.module}/../../stepfunctions/customer360_orchestrator.json", {
     FileValidatorLambdaArn = aws_lambda_function.file_validator.arn
     SnsNotifierLambdaArn   = aws_lambda_function.sns_alert.arn
+    GlueExecRoleArn        = aws_iam_role.glue_exec_role.arn
     BronzeIngestJobName    = aws_glue_job.bronze_ingest.name
     SilverCleanseJobName   = aws_glue_job.silver_cleanse.name
     GoldCustomer360JobName = aws_glue_job.gold_customer360.name
