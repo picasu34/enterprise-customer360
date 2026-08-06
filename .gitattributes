@@ -1,0 +1,6 @@
+﻿# Enforce LF line endings for all Terraform and code files
+*.tf text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
