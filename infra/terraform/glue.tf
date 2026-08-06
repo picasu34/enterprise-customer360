@@ -43,10 +43,10 @@ resource "aws_iam_role_policy" "glue_s3_policy" {
 
 # Glue Job 1: Bronze Ingest
 resource "aws_glue_job" "bronze_ingest" {
-  name         = "${var.project_name}-bronze-ingest-${var.environment}"
-  role_arn     = aws_iam_role.glue_exec_role.arn
-  glue_version = "4.0"
-  worker_type  = "G.1X"
+  name              = "${var.project_name}-bronze-ingest-${var.environment}"
+  role_arn          = aws_iam_role.glue_exec_role.arn
+  glue_version      = "4.0"
+  worker_type       = "G.1X"
   number_of_workers = var.glue_dpu_capacity
 
   command {
@@ -56,18 +56,18 @@ resource "aws_glue_job" "bronze_ingest" {
   }
 
   default_arguments = {
-    "--job-language"                    = "python"
-    "--enable-metrics"                  = "true"
+    "--job-language"                     = "python"
+    "--enable-metrics"                   = "true"
     "--enable-continuous-cloudwatch-log" = "true"
   }
 }
 
 # Glue Job 2: Silver Cleanse
 resource "aws_glue_job" "silver_cleanse" {
-  name         = "${var.project_name}-silver-cleanse-${var.environment}"
-  role_arn     = aws_iam_role.glue_exec_role.arn
-  glue_version = "4.0"
-  worker_type  = "G.1X"
+  name              = "${var.project_name}-silver-cleanse-${var.environment}"
+  role_arn          = aws_iam_role.glue_exec_role.arn
+  glue_version      = "4.0"
+  worker_type       = "G.1X"
   number_of_workers = var.glue_dpu_capacity
 
   command {
@@ -77,18 +77,18 @@ resource "aws_glue_job" "silver_cleanse" {
   }
 
   default_arguments = {
-    "--job-language"                    = "python"
-    "--enable-metrics"                  = "true"
+    "--job-language"                     = "python"
+    "--enable-metrics"                   = "true"
     "--enable-continuous-cloudwatch-log" = "true"
   }
 }
 
 # Glue Job 3: Gold Customer 360 (Iceberg)
 resource "aws_glue_job" "gold_customer360" {
-  name         = "${var.project_name}-gold-customer360-${var.environment}"
-  role_arn     = aws_iam_role.glue_exec_role.arn
-  glue_version = "4.0"
-  worker_type  = "G.1X"
+  name              = "${var.project_name}-gold-customer360-${var.environment}"
+  role_arn          = aws_iam_role.glue_exec_role.arn
+  glue_version      = "4.0"
+  worker_type       = "G.1X"
   number_of_workers = var.glue_dpu_capacity
 
   command {
@@ -98,10 +98,10 @@ resource "aws_glue_job" "gold_customer360" {
   }
 
   default_arguments = {
-    "--job-language"                    = "python"
-    "--enable-metrics"                  = "true"
+    "--job-language"                     = "python"
+    "--enable-metrics"                   = "true"
     "--enable-continuous-cloudwatch-log" = "true"
-    "--datalake-formats"                = "iceberg"
+    "--datalake-formats"                 = "iceberg"
   }
 }
 
