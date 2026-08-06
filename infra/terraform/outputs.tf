@@ -32,3 +32,13 @@ output "sns_alert_topic_arn" {
   description = "ARN of the SNS Alert Topic"
   value       = aws_sns_topic.alerts_topic.arn
 }
+
+output "glue_scripts_bucket_name" {
+  description = "Name of the S3 bucket storing Glue PySpark scripts"
+  value       = aws_s3_bucket.buckets["scripts"].id
+}
+
+output "landing_bucket_name" {
+  description = "Name of the landing S3 bucket"
+  value       = aws_s3_bucket.buckets["landing"].id
+}

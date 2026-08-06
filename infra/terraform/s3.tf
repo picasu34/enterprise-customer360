@@ -10,6 +10,7 @@ locals {
     gold       = "${var.project_name}-gold-${var.environment}-${random_string.suffix.result}"
     quarantine = "${var.project_name}-quarantine-${var.environment}-${random_string.suffix.result}"
     athena     = "${var.project_name}-athena-results-${var.environment}-${random_string.suffix.result}"
+    scripts    = "${var.project_name}-scripts-${var.environment}-${random_string.suffix.result}" # Added Scripts Bucket
   }
 }
 
