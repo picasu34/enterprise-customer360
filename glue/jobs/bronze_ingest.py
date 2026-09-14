@@ -5,12 +5,12 @@ Standardizes raw landing datasets (CSV/JSON/Parquet) into Parquet format with op
 import sys
 from datetime import datetime
 
+from pyspark.sql import functions as F
 try:
     from awsglue.utils import getResolvedOptions
     from awsglue.context import GlueContext
     from awsglue.job import Job
     from pyspark.context import SparkContext
-    from pyspark.sql import functions as F
     GLUE_AVAILABLE = True
 except ImportError:
     GLUE_AVAILABLE = False
@@ -19,6 +19,10 @@ def run_bronze_ingestion_pyspark(spark, landing_path, bronze_path, dataset_name)
     """
     Standard PySpark Bronze layer standardization.
     """
+    # Determine format and allow local paths for testing
+    if not landing_path.startswith("s3://") and not landing_path.startswith("file://") and not os.path.isabs(landing_path):
+        landing_path = f"s3://enterprise-customer360-landing-dev-fz270l/{landing_path.lstrip('/')}"
+
     print(f"Reading raw landing data from {landing_path} for dataset {dataset_name}...")
     
     # Determine format

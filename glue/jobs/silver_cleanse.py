@@ -1,25 +1,37 @@
 """
 AWS Glue PySpark Job: Silver Layer Cleansing & Conforming
 Cleans dirty data types, normalizes currencies to USD, deduplicates on primary keys, and applies CDC merging logic.
+Safely handles missing Bronze dataset paths.
 """
 import sys
 
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
 try:
     from awsglue.utils import getResolvedOptions
     from awsglue.context import GlueContext
     from awsglue.job import Job
     from pyspark.context import SparkContext
-    from pyspark.sql import functions as F
-    from pyspark.sql.window import Window
     GLUE_AVAILABLE = True
 except ImportError:
     GLUE_AVAILABLE = False
 
+def safe_read_parquet(spark, path):
+    """Safely read parquet path or return None if path does not exist."""
+    try:
+        return spark.read.parquet(path)
+    except Exception as e:
+        print(f"[WARN] Path {path} not found or unreadable: {str(e)}")
+        return None
+
 def cleanse_crm_customers(spark, bronze_path, silver_path):
     """Cleanse & deduplicate CRM customer dataset."""
-    df = spark.read.parquet(f"{bronze_path.rstrip('/')}/crm_customers/")
-    
-    # Trim whitespace, upper case segments, normalize email
+    src_path = f"{bronze_path.rstrip('/')}/crm_customers/"
+    df = safe_read_parquet(spark, src_path)
+    if df is None:
+        print(f"Skipping crm_customers cleansing as {src_path} is empty or missing.")
+        return None
+        
     cleaned_df = df \
         .withColumn("first_name", F.trim(F.col("first_name"))) \
         .withColumn("last_name", F.trim(F.col("last_name"))) \
@@ -28,7 +40,6 @@ def cleanse_crm_customers(spark, bronze_path, silver_path):
         .withColumn("credit_score", F.col("credit_score").cast("integer")) \
         .filter(F.col("customer_id").isNotNull())
         
-    # Deduplicate on customer_id keeping latest updated_at record
     window_spec = Window.partitionBy("customer_id").orderBy(F.col("updated_at").desc())
     dedup_df = cleaned_df \
         .withColumn("row_num", F.row_number().over(window_spec)) \
@@ -42,8 +53,12 @@ def cleanse_crm_customers(spark, bronze_path, silver_path):
 
 def cleanse_atm_transactions(spark, bronze_path, silver_path):
     """Cleanse & deduplicate ATM transaction stream dataset."""
-    df = spark.read.parquet(f"{bronze_path.rstrip('/')}/atm_transactions/")
-    
+    src_path = f"{bronze_path.rstrip('/')}/atm_transactions/"
+    df = safe_read_parquet(spark, src_path)
+    if df is None:
+        print(f"Skipping atm_transactions cleansing as {src_path} is empty or missing.")
+        return None
+        
     cleaned_df = df \
         .withColumn("amount", F.col("amount").cast("double")) \
         .withColumn("currency", F.upper(F.trim(F.col("currency")))) \
@@ -51,7 +66,6 @@ def cleanse_atm_transactions(spark, bronze_path, silver_path):
         .filter(F.col("txn_id").isNotNull()) \
         .filter(F.col("amount") >= 0)
         
-    # Deduplicate on txn_id
     dedup_df = cleaned_df.dropDuplicates(["txn_id"])
     
     target_path = f"{silver_path.rstrip('/')}/fct_atm_transactions/"
@@ -61,8 +75,12 @@ def cleanse_atm_transactions(spark, bronze_path, silver_path):
 
 def cleanse_loan_records(spark, bronze_path, silver_path):
     """Cleanse & deduplicate Loan records."""
-    df = spark.read.parquet(f"{bronze_path.rstrip('/')}/loan_records/")
-    
+    src_path = f"{bronze_path.rstrip('/')}/loan_records/"
+    df = safe_read_parquet(spark, src_path)
+    if df is None:
+        print(f"Skipping loan_records cleansing as {src_path} is empty or missing.")
+        return None
+        
     cleaned_df = df \
         .withColumn("principal_amount", F.col("principal_amount").cast("double")) \
         .withColumn("outstanding_balance", F.col("outstanding_balance").cast("double")) \

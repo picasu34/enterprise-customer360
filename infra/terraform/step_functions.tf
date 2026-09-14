@@ -29,7 +29,12 @@ resource "aws_iam_role_policy" "step_functions_policy" {
       },
       {
         Effect   = "Allow"
-        Action   = ["glue:StartJobRun", "glue:GetJobRun", "glue:BatchStopJobRun", "glue:StartDataQualityRulesetEvaluationRun"]
+        Action   = ["glue:StartJobRun", "glue:GetJobRun", "glue:BatchStopJobRun", "glue:StartDataQualityRulesetEvaluationRun", "glue:GetDataQualityRulesetEvaluationRun", "glue:GetTable", "glue:GetDatabase"]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["iam:PassRole"]
         Resource = "*"
       },
       {

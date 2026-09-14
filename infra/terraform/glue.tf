@@ -51,7 +51,7 @@ resource "aws_glue_job" "bronze_ingest" {
 
   command {
     name            = "glueetl"
-    script_location = "s3://${aws_s3_bucket.buckets["landing"].id}/scripts/bronze_ingest.py"
+    script_location = "s3://${aws_s3_bucket.buckets["scripts"].id}/scripts/bronze_ingest.py"
     python_version  = "3"
   }
 
@@ -59,6 +59,7 @@ resource "aws_glue_job" "bronze_ingest" {
     "--job-language"                     = "python"
     "--enable-metrics"                   = "true"
     "--enable-continuous-cloudwatch-log" = "true"
+    "--enable-auto-scaling"              = "true"
   }
 }
 
@@ -72,7 +73,7 @@ resource "aws_glue_job" "silver_cleanse" {
 
   command {
     name            = "glueetl"
-    script_location = "s3://${aws_s3_bucket.buckets["landing"].id}/scripts/silver_cleanse.py"
+    script_location = "s3://${aws_s3_bucket.buckets["scripts"].id}/scripts/silver_cleanse.py"
     python_version  = "3"
   }
 
@@ -80,6 +81,7 @@ resource "aws_glue_job" "silver_cleanse" {
     "--job-language"                     = "python"
     "--enable-metrics"                   = "true"
     "--enable-continuous-cloudwatch-log" = "true"
+    "--enable-auto-scaling"              = "true"
   }
 }
 
@@ -93,7 +95,7 @@ resource "aws_glue_job" "gold_customer360" {
 
   command {
     name            = "glueetl"
-    script_location = "s3://${aws_s3_bucket.buckets["landing"].id}/scripts/gold_customer360.py"
+    script_location = "s3://${aws_s3_bucket.buckets["scripts"].id}/scripts/gold_customer360.py"
     python_version  = "3"
   }
 
@@ -101,6 +103,7 @@ resource "aws_glue_job" "gold_customer360" {
     "--job-language"                     = "python"
     "--enable-metrics"                   = "true"
     "--enable-continuous-cloudwatch-log" = "true"
+    "--enable-auto-scaling"              = "true"
     "--datalake-formats"                 = "iceberg"
   }
 }

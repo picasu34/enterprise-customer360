@@ -118,4 +118,5 @@ def lambda_handler(event, context):
         "statusCode": 200,
         "processed_records": len(records),
         "fraud_alerts_generated": fraud_count
+        print("Lamda completed")
     }

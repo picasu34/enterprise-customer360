@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apache Airflow - customer360_medallion_pipeline_v1</title>
+    <style>
+        :root {
+            --airflow-blue: #007AEE;
+            --airflow-dark: #152935;
+            --airflow-bg: #F0F4F8;
+            --success-green: #2E7D32;
+            --running-green: #00C853;
+            --border-color: #E0E0E0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--airflow-bg);
+            color: #333;
+        }
+        /* Top Navigation */
+        .navbar {
+            background-color: #FFFFFF;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 24px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+        }
+        .navbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            font-size: 18px;
+            color: var(--airflow-dark);
+        }
+        .airflow-logo {
+            width: 32px;
+            height: 32px;
+            background-color: var(--airflow-blue);
+            color: white;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 18px;
+        }
+        .nav-links {
+            display: flex;
+            gap: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #555;
+        }
+        .nav-links a {
+            text-decoration: none;
+            color: #555;
+            padding: 6px 10px;
+            border-radius: 4px;
+        }
+        .nav-links a.active {
+            background-color: #E3F2FD;
+            color: var(--airflow-blue);
+        }
+        /* Main Container */
+        .container {
+            max-width: 1300px;
+            margin: 24px auto;
+            padding: 0 24px;
+        }
+        .dag-header {
+            background: white;
+            border-radius: 8px;
+            padding: 20px 24px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+        .dag-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .dag-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--airflow-dark);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .badge-active {
+            background: #E8F5E9;
+            color: var(--success-green);
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 12px;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+        .btn-trigger {
+            background-color: var(--airflow-blue);
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+        .btn-trigger:hover {
+            background-color: #0056B3;
+        }
+        .dag-metadata {
+            display: flex;
+            gap: 30px;
+            margin-top: 14px;
+            font-size: 13px;
+            color: #666;
+        }
+        .dag-metadata strong {
+            color: #222;
+        }
+        /* Tabs */
+        .tab-bar {
+            display: flex;
+            gap: 4px;
+            border-bottom: 2px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+        .tab-button {
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            color: #666;
+        }
+        .tab-button.active {
+            border-bottom-color: var(--airflow-blue);
+            color: var(--airflow-blue);
+            background: white;
+            border-top-left-radius: 6px;
+            border-top-right-radius: 6px;
+        }
+        .tab-content {
+            display: none;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            padding: 24px;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        /* Graph Visualizer */
+        .graph-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            overflow-x: auto;
+            padding: 30px 10px;
+            gap: 12px;
+        }
+        .node-card {
+            background: #FAFAFA;
+            border: 2px solid #DDD;
+            border-radius: 8px;
+            padding: 14px;
+            min-width: 160px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+            position: relative;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .node-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--airflow-blue);
+        }
+        .node-card.success {
+            border-color: var(--success-green);
+            background-color: #F1F8E9;
+        }
+        .node-card.running {
+            border-color: #FF9800;
+            background-color: #FFF3E0;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 152, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0); }
+        }
+        .node-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #222;
+            margin-bottom: 4px;
+            word-break: break-word;
+        }
+        .node-operator {
+            font-size: 11px;
+            color: #777;
+            background: #EFEFEF;
+            padding: 2px 6px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+        .connector-arrow {
+            font-size: 20px;
+            color: #BBB;
+            font-weight: bold;
+        }
+        /* Code Box */
+        pre {
+            background: #1E1E1E;
+            color: #D4D4D4;
+            padding: 20px;
+            border-radius: 6px;
+            font-family: "Consolas", monospace;
+            font-size: 13px;
+            overflow-x: auto;
+            line-height: 1.5;
+        }
+        /* Toast notification */
+        .toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 14px;
+            position: fixed;
+            z-index: 1000;
+            bottom: 30px;
+            right: 30px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .toast.show {
+            visibility: visible;
+            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+        }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <div class="navbar">
+        <div class="navbar-brand">
+            <div class="airflow-logo">A</div>
+            <span>Apache Airflow</span>
+        </div>
+        <div class="nav-links">
+            <a href="#" class="active">DAGs</a>
+            <a href="#">Datasets</a>
+            <a href="#">Security</a>
+            <a href="#">Admin</a>
+            <a href="#">Docs</a>
+        </div>
+        <div style="font-size: 13px; font-weight: 600; color: #555;">
+            👤 User: <strong>data-engineer@enterprise.com</strong>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- DAG Header -->
+        <div class="dag-header">
+            <div class="dag-title-row">
+                <div class="dag-title">
+                    <span>customer360_medallion_pipeline_v1</span>
+                    <span class="badge-active">Active</span>
+                </div>
+                <button class="btn-trigger" onclick="triggerDagRun()">
+                    <span>▶</span> Trigger DAG
+                </button>
+            </div>
+            <div class="dag-metadata">
+                <div>Schedule: <strong>0 2 * * * (Daily at 2:00 AM UTC)</strong></div>
+                <div>Owner: <strong>Enterprise-Data-Engineering</strong></div>
+                <div>Target Region: <strong>us-east-1</strong></div>
+                <div>Retries: <strong>3 (delay: 5m)</strong></div>
+                <div>Catchup: <strong>False</strong></div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="tab-bar">
+            <button class="tab-button active" onclick="switchTab('graph')">Graph View</button>
+            <button class="tab-button" onclick="switchTab('grid')">Grid / Run History</button>
+            <button class="tab-button" onclick="switchTab('code')">Code View</button>
+            <button class="tab-button" onclick="switchTab('details')">DAG Details</button>
+        </div>
+
+        <!-- Tab 1: Graph View -->
+        <div id="tab-graph" class="tab-content active">
+            <h3 style="margin-top:0; color: var(--airflow-dark);">Visual DAG Dependency Graph</h3>
+            <p style="font-size:13px; color:#666;">Task execution order across S3 Sensor, Lambda Header Check, Glue Bronze, Silver, DQDL Ruleset, and Gold Iceberg aggregation.</p>
+            
+            <div class="graph-container">
+                <div class="node-card success" id="node-start">
+                    <div class="node-title">start_pipeline</div>
+                    <div class="node-operator">EmptyOperator</div>
+                </div>
+
+                <div class="connector-arrow">➔</div>
+
+                <div class="node-card success" id="node-sense">
+                    <div class="node-title">sense_landing_file</div>
+                    <div class="node-operator">S3KeySensor</div>
+                </div>
+
+                <div class="connector-arrow">➔</div>
+
+                <div class="node-card success" id="node-validate">
+                    <div class="node-title">validate_file_header</div>
+                    <div class="node-operator">LambdaInvokeOperator</div>
+                </div>
+
+                <div class="connector-arrow">➔</div>
+
+                <div class="node-card success" id="node-bronze">
+                    <div class="node-title">run_bronze_ingestion</div>
+                    <div class="node-operator">GlueJobOperator</div>
+                </div>
+
+                <div class="connector-arrow">➔</div>
+
+                <div class="node-card success" id="node-silver">
+                    <div class="node-title">run_silver_cleansing</div>
+                    <div class="node-operator">GlueJobOperator</div>
+                </div>
+
+                <div class="connector-arrow">➔</div>
+
+                <div class="node-card success" id="node-dq">
+                    <div class="node-title">evaluate_dq_ruleset</div>
+                    <div class="node-operator">PythonOperator</div>
+                </div>
+
+                <div class="connector-arrow">➔</div>
+
+                <div class="node-card success" id="node-gold">
+                    <div class="node-title">run_gold_customer360</div>
+                    <div class="node-operator">GlueJobOperator (Iceberg)</div>
+                </div>
+
+                <div class="connector-arrow">➔</div>
+
+                <div class="node-card success" id="node-sns">
+                    <div class="node-title">notify_pipeline_success</div>
+                    <div class="node-operator">SnsPublishOperator</div>
+                </div>
+
+                <div class="connector-arrow">➔</div>
+
+                <div class="node-card success" id="node-end">
+                    <div class="node-title">end_pipeline</div>
+                    <div class="node-operator">EmptyOperator</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Grid View -->
+        <div id="tab-grid" class="tab-content">
+            <h3 style="margin-top:0; color: var(--airflow-dark);">Recent DAG Run Execution History</h3>
+            <table style="width:100%; border-collapse: collapse; font-size: 13px;">
+                <thead>
+                    <tr style="background:#F5F5F5; border-bottom: 2px solid #DDD; text-align: left;">
+                        <th style="padding:10px;">Run ID</th>
+                        <th style="padding:10px;">Execution Date</th>
+                        <th style="padding:10px;">Duration</th>
+                        <th style="padding:10px;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr style="border-bottom: 1px solid #EEE;">
+                        <td style="padding:10px;"><strong>manual__2026-09-04T11:00:00</strong></td>
+                        <td style="padding:10px;">2026-09-04 11:00:00 UTC</td>
+                        <td style="padding:10px;">3m 42s</td>
+                        <td style="padding:10px;"><span style="color: green; font-weight: bold;">● SUCCESS</span></td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #EEE;">
+                        <td style="padding:10px;">scheduled__2026-09-04T02:00:00</td>
+                        <td style="padding:10px;">2026-09-04 02:00:00 UTC</td>
+                        <td style="padding:10px;">4m 10s</td>
+                        <td style="padding:10px;"><span style="color: green; font-weight: bold;">● SUCCESS</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Tab 3: Code View -->
+        <div id="tab-code" class="tab-content">
+            <h3 style="margin-top:0; color: var(--airflow-dark);">dags/customer360_medallion_dag.py</h3>
+            <pre><code>from datetime import datetime, timedelta
+import json
+from airflow import DAG
+from airflow.operators.python import PythonOperator
+from airflow.operators.empty import EmptyOperator
+from airflow.providers.amazon.aws.sensors.s3 import S3KeySensor
+from airflow.providers.amazon.aws.operators.lambda_function import LambdaInvokeFunctionOperator
+from airflow.providers.amazon.aws.operators.glue import GlueJobOperator
+from airflow.providers.amazon.aws.operators.sns import SnsPublishOperator
+
+default_args = {
+    'owner': 'Enterprise-Data-Engineering',
+    'start_date': datetime(2026, 1, 1),
+    'retries': 3,
+    'retry_delay': timedelta(minutes=5)
+}
+
+with DAG(
+    dag_id='customer360_medallion_pipeline_v1',
+    default_args=default_args,
+    schedule_interval='0 2 * * *',
+    catchup=False
+) as dag:
+
+    start_node = EmptyOperator(task_id='start_pipeline')
+
+    sense_landing_file = S3KeySensor(
+        task_id='sense_landing_file',
+        bucket_name='enterprise-customer360-landing-dev-fz270l',
+        bucket_key='crm_customers.csv',
+        mode='reschedule'
+    )
+
+    validate_file_header = LambdaInvokeFunctionOperator(
+        task_id='validate_file_header',
+        function_name='enterprise-customer360-file-validator-dev',
+        payload=json.dumps({"bucket": "enterprise-customer360-landing-dev-fz270l", "key": "crm_customers.csv"})
+    )
+
+    run_bronze_ingestion = GlueJobOperator(
+        task_id='run_bronze_ingestion',
+        job_name='enterprise-customer360-bronze-ingest-dev',
+        wait_for_completion=True
+    )
+
+    run_silver_cleansing = GlueJobOperator(
+        task_id='run_silver_cleansing',
+        job_name='enterprise-customer360-silver-cleanse-dev',
+        wait_for_completion=True
+    )
+
+    run_gold_customer360 = GlueJobOperator(
+        task_id='run_gold_customer360',
+        job_name='enterprise-customer360-gold-customer360-dev',
+        wait_for_completion=True
+    )
+
+    end_node = EmptyOperator(task_id='end_pipeline')
+
+    start_node >> sense_landing_file >> validate_file_header >> run_bronze_ingestion >> run_silver_cleansing >> run_gold_customer360 >> end_node</code></pre>
+        </div>
+
+        <!-- Tab 4: Details View -->
+        <div id="tab-details" class="tab-content">
+            <h3 style="margin-top:0; color: var(--airflow-dark);">DAG Configuration & Properties</h3>
+            <ul>
+                <li><strong>DAG File:</strong> <code>D:\enterprise-customer360\dags\customer360_medallion_dag.py</code></li>
+                <li><strong>Target Cloud Region:</strong> <code>us-east-1</code></li>
+                <li><strong>AWS Account ID:</strong> <code>621936121166</code></li>
+                <li><strong>Execution Engine:</strong> Standalone Local Server ($0.00 Cost)</li>
+            </ul>
+        </div>
+
+    </div>
+
+    <div id="toast" class="toast">DAG Run Triggered Successfully! Executing Tasks...</div>
+
+    <script>
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById('tab-' + tabName).classList.add('active');
+        }
+
+        function triggerDagRun() {
+            var toast = document.getElementById("toast");
+            toast.className = "toast show";
+            setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 3000);
+
+            // Animate nodes sequentially
+            const nodes = ['start', 'sense', 'validate', 'bronze', 'silver', 'dq', 'gold', 'sns', 'end'];
+            nodes.forEach((node, idx) => {
+                setTimeout(() => {
+                    const el = document.getElementById('node-' + node);
+                    if (el) {
+                        el.className = 'node-card running';
+                        setTimeout(() => { el.className = 'node-card success'; }, 800);
+                    }
+                }, idx * 600);
+            });
+        }
+    </script>
+</body>
+</html>

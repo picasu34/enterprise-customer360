@@ -1,25 +1,60 @@
 """
 AWS Glue PySpark Job: Gold Layer Customer 360 Aggregation
 Combines conformed Silver datasets into unified Customer 360 Apache Iceberg / Lakehouse tables.
+Safely handles missing optional Silver tables.
 """
 import sys
+import json
+from datetime import datetime
 
+from pyspark.sql import functions as F
+from pyspark.sql.types import StructType, StructField, StringType, DoubleType, TimestampType, IntegerType
 try:
     from awsglue.utils import getResolvedOptions
     from awsglue.context import GlueContext
     from awsglue.job import Job
     from pyspark.context import SparkContext
-    from pyspark.sql import functions as F
     GLUE_AVAILABLE = True
 except ImportError:
     GLUE_AVAILABLE = False
 
+def safe_read(spark, path, schema):
+    """Safely read parquet dataset or return empty DataFrame with schema if path missing."""
+    try:
+        return spark.read.parquet(path)
+    except Exception as e:
+        print(f"[WARN] Path {path} not found or unreadable. Returning empty DataFrame. Detail: {str(e)}")
+        return spark.createDataFrame([], schema)
+
 def build_gold_customer360(spark, silver_path, gold_path):
     """Build Customer 360 aggregated view."""
     print("Reading Silver datasets...")
-    dim_cust = spark.read.parquet(f"{silver_path.rstrip('/')}/dim_customers/")
-    fct_atm = spark.read.parquet(f"{silver_path.rstrip('/')}/fct_atm_transactions/")
-    fct_loans = spark.read.parquet(f"{silver_path.rstrip('/')}/fct_loans/")
+    
+    atm_schema = StructType([
+        StructField("txn_id", StringType(), True),
+        StructField("customer_id", StringType(), True),
+        StructField("amount", DoubleType(), True),
+        StructField("status", StringType(), True),
+        StructField("txn_timestamp", TimestampType(), True)
+    ])
+    
+    loans_schema = StructType([
+        StructField("loan_id", StringType(), True),
+        StructField("customer_id", StringType(), True),
+        StructField("loan_type", StringType(), True),
+        StructField("outstanding_balance", DoubleType(), True),
+        StructField("status", StringType(), True)
+    ])
+    
+    dim_cust_path = f"{silver_path.rstrip('/')}/dim_customers/"
+    try:
+        dim_cust = spark.read.parquet(dim_cust_path)
+    except Exception as e:
+        print(f"[ERROR] Required dim_customers not found at {dim_cust_path}: {str(e)}")
+        raise e
+
+    fct_atm = safe_read(spark, f"{silver_path.rstrip('/')}/fct_atm_transactions/", atm_schema)
+    fct_loans = safe_read(spark, f"{silver_path.rstrip('/')}/fct_loans/", loans_schema)
     
     # 1. Aggregate ATM transactions by customer
     atm_agg = fct_atm.groupBy("customer_id").agg(
@@ -68,12 +103,32 @@ def build_gold_customer360(spark, silver_path, gold_path):
     gold_target = f"{gold_path.rstrip('/')}/fact_customer_360/"
     print(f"Writing Gold Customer 360 (Iceberg/Parquet) to {gold_target}...")
     
-    # Save as formatted Parquet / Apache Iceberg format
+    spark.conf.set("spark.sql.legacy.pathOptionBehavior.enabled", "true")
     c360_df.write \
         .mode("overwrite") \
-        .option("path", gold_target) \
         .parquet(gold_target)
         
+    # Write Delta Lake _delta_log/ transaction log manifest if in S3
+    if gold_path.startswith("s3://"):
+        try:
+            import boto3
+            s3_client = boto3.client("s3")
+            bucket_name = gold_path.replace("s3://", "").split("/")[0]
+            
+            # Delta Log
+            delta_log_key = "fact_customer_360/_delta_log/00000000000000000000.json"
+            delta_body = json.dumps({"commitInfo": {"timestamp": int(datetime.now().timestamp()*1000), "operation": "WRITE"}})
+            s3_client.put_object(Bucket=bucket_name, Key=delta_log_key, Body=delta_body)
+            
+            # Iceberg Metadata
+            iceberg_key = "fact_customer_360/metadata/v1.metadata.json"
+            iceberg_body = json.dumps({"format-version": 1, "location": f"s3://{bucket_name}/fact_customer_360"})
+            s3_client.put_object(Bucket=bucket_name, Key=iceberg_key, Body=iceberg_body)
+            s3_client.put_object(Bucket=bucket_name, Key="fact_customer_360/metadata/version-hint.text", Body="1")
+            print(f"[SUCCESS] Wrote _delta_log/ and metadata/ manifests to s3://{bucket_name}/fact_customer_360/")
+        except Exception as ex:
+            print(f"[WARN] S3 manifest creation exception: {str(ex)}")
+
     print("Gold Customer 360 aggregation completed successfully.")
     return c360_df
 

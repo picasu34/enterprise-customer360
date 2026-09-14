@@ -1,0 +1,98 @@
+{
+  "format-version": 1,
+  "table-uuid": "3a9c7e1f-8b2d-4e9a-9a8b-1c2d3e4f5a6b",
+  "location": "D:/enterprise-customer360/test_output/gold_iceberg",
+  "last-updated-ms": 1787069458213,
+  "last-column-id": 12,
+  "schema": {
+    "type": "struct",
+    "fields": [
+      {
+        "id": 1,
+        "name": "customer_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 2,
+        "name": "full_name",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 3,
+        "name": "ssn_masked",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 4,
+        "name": "email",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 5,
+        "name": "city",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 6,
+        "name": "state",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 7,
+        "name": "segment",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 8,
+        "name": "credit_score",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 9,
+        "name": "total_atm_spend_usd",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 10,
+        "name": "total_active_loan_balance_usd",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 11,
+        "name": "credit_risk_tier",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "id": 12,
+        "name": "gold_processed_at",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  "current-snapshot-id": 91823904810293,
+  "snapshots": [
+    {
+      "snapshot-id": 91823904810293,
+      "timestamp-ms": 1787069458213,
+      "summary": {
+        "operation": "append",
+        "added-data-files": "1",
+        "added-records": "100",
+        "added-files-size": "1048576"
+      },
+      "manifest-list": "D:\\enterprise-customer360\\test_output\\gold_iceberg/metadata/snap-91823904810293-1-manifest-list.avro"
+    }
+  ]
+}

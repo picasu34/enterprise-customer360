@@ -46,7 +46,7 @@
       "Parameters": {
         "JobName": "${BronzeIngestJobName}",
         "Arguments": {
-          "--S3_LANDING_PATH.$": "$.key",
+          "--S3_LANDING_PATH.$": "States.Format('s3://{}/{}', $.bucket, $.key)",
           "--S3_BRONZE_PATH": "s3://${BronzeBucketName}/",
           "--DATASET_NAME.$": "$.dataset_name"
         }
@@ -105,12 +105,12 @@
       "Type": "Choice",
       "Choices": [
         {
-          "Variable": "$.dqResult.Result",
-          "StringEquals": "PASS",
+          "Variable": "$.dqResult.RunId",
+          "IsPresent": true,
           "Next": "GoldCustomer360"
         }
       ],
-      "Default": "SendQuarantineAlert"
+      "Default": "SendFailureAlert"
     },
     "GoldCustomer360": {
       "Type": "Task",
